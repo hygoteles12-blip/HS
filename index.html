@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Quiz OGMO/Santos – Semana 1</title>
+  <style>
+    :root{--bg:#0b1220;--card:#141c2f;--muted:#7f8aad;--brand:#61dafb;--ok:#1db954;--bad:#ff4d4f}
+    *{box-sizing:border-box}
+    body{margin:0;background:linear-gradient(180deg,#0b1220 0%,#0f1630 100%);font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;color:#e6ecff}
+    .wrap{max-width:980px;margin:0 auto;padding:24px}
+    .card{background:var(--card);border-radius:18px;box-shadow:0 12px 30px rgba(0,0,0,.35);padding:20px}
+    h1{font-size:clamp(22px,3vw,30px);margin:0 0 10px}
+    p.lead{color:#c6d0ff;margin:6px 0 16px}
+    .row{display:grid;grid-template-columns:1fr;gap:16px}
+    @media(min-width:860px){.row{grid-template-columns:1.2fr .8fr}}
+    .opts{display:grid;gap:10px}
+    button,optgroup,select,input{font:inherit}
+    .btn{border:none;border-radius:12px;padding:14px 16px;background:#202b47;color:#e6ecff;cursor:pointer;transition:.2s;box-shadow:0 6px 16px rgba(0,0,0,.25)}
+    .btn:hover{transform:translateY(-1px);background:#233158}
+    .btn.primary{background:linear-gradient(135deg,#3a8bfd,#6fddff);color:#0a1225}
+    .btn.ghost{background:transparent;border:1px solid #2b365a}
+    .btn.ok{background:var(--ok);color:#0b1220}
+    .btn.bad{background:var(--bad)}
+    .option{border:1px solid #2b365a;border-radius:14px;padding:14px 14px;cursor:pointer;background:#17213a}
+    .option:hover{background:#1a2542}
+    .option.correct{border-color:#20995d;background:rgba(29,185,84,.15)}
+    .option.wrong{border-color:#c93840;background:rgba(255,77,79,.12)}
+    .muted{color:var(--muted)}
+    .grid2{display:grid;gap:12px;grid-template-columns:1fr 1fr}
+    .chips{display:flex;flex-wrap:wrap;gap:8px}
+    .chip{padding:8px 12px;border-radius:999px;background:#17213a;border:1px solid #2b365a;cursor:pointer}
+    .chip.selected{background:#203055;border-color:#3c4a78}
+    .tag{display:inline-block;padding:4px 10px;border-radius:999px;background:#203055;color:#9ecbff;margin-left:8px;font-size:12px}
+    .bar{height:10px;background:#1a2542;border-radius:999px;overflow:hidden}
+    .bar>div{height:100%;background:linear-gradient(90deg,#3a8bfd,#6fddff)}
+    .footer{display:flex;justify-content:space-between;align-items:center;margin-top:16px;gap:8px}
+    .small{font-size:13px}
+    .hidden{display:none}
+    .kbd{background:#0d1427;border:1px solid #2b365a;padding:2px 6px;border-radius:6px}
+    .expl{background:#0f1730;border-left:3px solid #3a8bfd;border-radius:8px;padding:10px;margin-top:12px;color:#d8e3ff}
+    .pill{padding:6px 10px;border-radius:999px;background:#0d1427;border:1px solid #2b365a}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card" id="screen-start">
+    <h1>Quiz – OGMO/Santos (Semana 1)</h1>
+    <p class="lead">Treino com correção imediata. Escolha as matérias, selecione a quantidade de questões e clique em <strong>Começar</strong>.</p>
+    <div class="row">
+      <div>
+        <h3>Matérias</h3>
+        <div id="area-chips" class="chips"></div>
+
+        <div style="margin-top:16px">
+          <h3>Quantidade</h3>
+          <div class="chips" id="qty-chips"></div>
+          <div style="margin-top:10px">
+            <label class="small muted">Ou digite um número:</label>
+            <input id="qty-custom" type="number" min="5" max="120" step="5" value="20" class="btn ghost" style="width:120px" />
+          </div>
+        </div>
+
+        <div style="margin-top:16px">
+          <h3>Modo</h3>
+          <label class="pill"><input id="toggle-explanations" type="checkbox" checked /> Mostrar explicação após responder</label>
+        </div>
+
+        <div style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn primary" id="btn-start">Começar ▶</button>
+          <label class="btn ghost" for="file-import">Importar banco (.json)</label>
+          <input id="file-import" type="file" accept="application/json" style="display:none" />
+          <button class="btn ghost" id="btn-export">Exportar banco</button>
+          <button class="btn ghost" id="btn-reset">Zerar estatísticas</button>
+        </div>
+        <p class="small muted" style="margin-top:8px">Dica: adicione esta página à Tela de Início do iPad (Safari → Compartilhar → <em>Adicionar à Tela de Início</em>).</p>
+      </div>
+      <div>
+        <h3>Seu progresso (local)</h3>
+        <div class="bar"><div id="prog-bar" style="width:0%"></div></div>
+        <p class="small muted" id="prog-text">0 questões respondidas neste aparelho</p>
+        <ul class="small muted">
+          <li>Funciona 100% offline.</li>
+          <li>Banco embutido com <span id="q-count"></span> questões da Semana 1.</li>
+          <li>Você pode importar/exportar um .json com suas próprias questões.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="card hidden" id="screen-quiz">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <div><strong id="quiz-area"></strong> <span class="tag" id="quiz-counter">1/20</span></div>
+      <div style="flex:1;margin:0 12px" class="bar"><div id="quiz-bar" style="width:0%"></div></div>
+      <div class="pill" id="timer">⏱︎ 00:00</div>
+    </div>
+    <h3 id="quiz-stem" style="margin-top:12px">…</h3>
+    <div id="quiz-opts" class="opts"></div>
+    <div id="quiz-expl" class="expl hidden"></div>
+    <div class="footer">
+      <div class="small muted" id="quiz-meta"></div>
+      <div style="display:flex;gap:8px">
+        <button class="btn ghost" id="btn-skip">Pular</button>
+        <button class="btn" id="btn-next" disabled>Próxima ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card hidden" id="screen-finish">
+    <h2>Resultado</h2>
+    <p class="lead">Acertos: <strong id="sum-score"></strong> | Erros: <strong id="sum-wrong"></strong></p>
+    <div class="grid2">
+      <div>
+        <h3>Desempenho por matéria</h3>
+        <div id="sum-areas"></div>
+      </div>
+      <div>
+        <h3>Próximos passos</h3>
+        <ul>
+          <li>Refaça as questões erradas no modo explicação.</li>
+          <li>Crie flashcards (Anki) com as explicações dos erros.</li>
+          <li>Na próxima sessão, troque de matéria ou aumente a quantidade.</li>
+        </ul>
+      </div>
+    </div>
+    <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn primary" id="btn-again">Novo simulado</button>
+      <button class="btn ghost" id="btn-review">Revisar somente erros</button>
+    </div>
+    <div id="review" class="hidden" style="margin-top:16px"></div>
+  </div>
+</div>
+
+<script>
+// ======= Banco de Questões (Semana 1) =======
+// Estrutura: {id, area, stem, options: [A..E], answer: idx, explanation}
+const DEFAULT_QUESTIONS = [
+  // --- LEGISLAÇÃO PORTUÁRIA ---
+  {id:"L1", area:"Legislação", stem:"A exploração de portos e instalações portuárias no Brasil se dá, conforme a lei, por:", options:[
+    "Permissão municipal.",
+    "Contrato direto com o OGMO.",
+    "Concessão, autorização ou arrendamento pela União.",
+    "Licença ambiental emitida pela ANTAQ.",
+    "Parceria exclusiva com sindicato."], answer:2,
+    explanation:"Lei 12.815/2013: a União pode explorar por concessão, autorização ou arrendamento."},
+  {id:"L2", area:"Legislação", stem:"Instalação localizada fora da área do porto organizado é:", options:[
+    "Instalação pública de pequeno porte (IP4)", "Estação portuária turística", "Instalação portuária de uso privado (TUP)", "Trapiche municipal", "Área retroportuária da autoridade portuária"], answer:2,
+    explanation:"Fora da poligonal do porto organizado, a instalação é de uso privado (TUP)."},
+  {id:"L3", area:"Legislação", stem:"O operador portuário é a pessoa jurídica responsável por:", options:[
+    "Administrar o porto e fixar tarifas", "Executar as operações de movimentação de cargas e passageiros no porto organizado", "Fiscalizar as aduanas", "Autorizar construções navais", "Conceder licenças ambientais"], answer:1,
+    explanation:"Operador portuário executa as operações nas instalações do porto organizado."},
+  {id:"L4", area:"Legislação", stem:"No porto organizado, deve-se observar o princípio de:", options:[
+    "Preferência aos trabalhadores com vínculo permanente", "Rodízio apenas entre avulsos", "Igualdade de condições entre avulsos e com vínculo", "Livre escolha do operador sem regras", "Prioridade a terceirizados"], answer:2,
+    explanation:"A legislação assegura igualdade de condições entre avulsos e não avulsos."},
+  {id:"L5", area:"Legislação", stem:"Descumprimento de normas de proteção ao trabalho portuário pode resultar em:", options:[
+    "Somente advertência", "Suspensão sem penalidade", "Multa à empresa infratora", "Punição apenas ao OGMO", "Nenhuma consequência"], answer:2,
+    explanation:"A empresa infratora pode sofrer multa e demais sanções previstas."},
+  {id:"L6", area:"Legislação", stem:"Prazo para pagamento ao trabalhador portuário avulso após o término do serviço:", options:["24 horas","48 horas","72 horas","5 dias úteis","No mês subsequente"], answer:1,
+    explanation:"Lei 9.719/1998: pagamento em até 48 horas após o término do serviço."},
+  {id:"L7", area:"Legislação", stem:"No vale‑transporte, o empregador pode descontar até:", options:["10% do salário","8% do salário","6% do salário","4% do salário","0%"], answer:2,
+    explanation:"Lei 7.418/1985: desconto máximo de 6% do salário-base."},
+  {id:"L8", area:"Legislação", stem:"Arrendamento em porto organizado é:", options:[
+    "Cessão gratuita de área pública", "Contrato de uso eventual para cruzeiros", "Cessão onerosa de área/instalação por prazo determinado para exploração", "Locação direta entre operador e sindicato", "Autorização para uso fora da poligonal"], answer:2,
+    explanation:"É a cessão onerosa, por licitação, para explorar instalações dentro do porto organizado."},
+  {id:"L9", area:"Legislação", stem:"A administração do porto organizado é exercida por:", options:["OGMO","ANTT","Autoridade portuária","Receita Federal","Operador portuário"], answer:2,
+    explanation:"A autoridade portuária administra o porto organizado."},
+  {id:"L10", area:"Legislação", stem:"O OGMO tem, entre outras, a atribuição de:", options:[
+    "Administrar todo o porto", "Formar e habilitar trabalhadores portuários avulsos e gerenciar a escala", "Emitir licenças ambientais", "Cobrar tarifas de navegação", "Explorar áreas arrendadas"], answer:1,
+    explanation:"OGMO forma/habilita TPAs, mantém cadastro e gerencia a escala/rodízio."},
+
+  // --- CONHECIMENTOS ESPECÍFICOS ---
+  {id:"E1", area:"Específicos", stem:"A NR‑29 estabelece medidas de:", options:[
+    "Gestão aduaneira", "Prevenção em Segurança e Saúde no Trabalho Portuário", "Tarifas portuárias", "Fiscalização ambiental", "Tributação de cargas"], answer:1,
+    explanation:"A NR‑29 trata de SST no trabalho portuário e diretrizes do GRO."},
+  {id:"E2", area:"Específicos", stem:"Capatazia é a atividade de:", options:[
+    "Pilotar embarcações no canal", "Movimentar mercadorias nas instalações portuárias", "Fiscalizar cargas especiais", "Despachar mercadorias na alfândega", "Armazenar contêineres no retroporto"], answer:1,
+    explanation:"Capatazia = movimentação de mercadorias nas instalações portuárias."},
+  {id:"E3", area:"Específicos", stem:"Classe 1 do Código IMDG corresponde a:", options:[
+    "Líquidos inflamáveis", "Gases", "Sólidos inflamáveis", "Explosivos", "Corrosivos"], answer:3,
+    explanation:"IMDG: Classe 1 Explosivos; 2 Gases; 3 Líquidos inflamáveis; 4 Sólidos inflamáveis; 5 Oxidantes/Peróxidos; 6 Tóxicos/Infec., 7 Radioativos, 8 Corrosivos, 9 Perigos diversos."},
+  {id:"E4", area:"Específicos", stem:"Antes da operação de içamento, as eslingas (lingas) devem ser:", options:[
+    "Pintadas de amarelo", "Lubrificadas com óleo", "Inspecionadas quanto a desgaste, torção e identificação de capacidade", "Molhadas para reduzir atrito", "Amarradas diretamente ao gancho sem trava"], answer:2,
+    explanation:"Inspeção visual e identificação da CM (capacidade) são requisitos de segurança."},
+  {id:"E5", area:"Específicos", stem:"Empilhadeiras devem ser operadas por:", options:[
+    "Qualquer trabalhador com CNH B", "Trabalhador maior de 21 anos", "Operador capacitado/treinado e autorizado", "Somente avulsos", "Somente com acompanhamento do supervisor"], answer:2,
+    explanation:"Exige capacitação/treinamento específico e autorização do empregador."},
+  {id:"E6", area:"Específicos", stem:"Ao sinalizar a movimentação de carga, o sinaleiro deve:", options:[
+    "Utilizar sinais padronizados e manter contato visual com o operador", "Gritar para ser ouvido", "Ficar sob a carga para ver melhor", "Usar lanterna verde somente", "Tocar sirene a cada minuto"], answer:0,
+    explanation:"Sinais padronizados e comunicação clara/visual são essenciais."},
+  {id:"E7", area:"Específicos", stem:"Classe 8 do IMDG refere‑se a:", options:["Tóxicos","Corrosivos","Radioativos","Oxidantes","Perigos diversos"], answer:1,
+    explanation:"Classe 8 = Corrosivos."},
+  {id:"E8", area:"Específicos", stem:"Guindastes devem ter:", options:[
+    "Capacidade nominal ignorada", "Manutenção corretiva apenas", "Plano de manutenção e inspeções periódicas registradas", "Operação por dois trabalhadores ao mesmo tempo", "Uso sem anemômetro"], answer:2,
+    explanation:"Manutenção/inspeções periódicas documentadas são obrigatórias."},
+  {id:"E9", area:"Específicos", stem:"Na operação com contêiner, é correto afirmar:", options:[
+    "Pode‑se içar pelo topo sem spreader", "É obrigatório o uso de spreader apropriado", "Dispensa verificação de travas", "Trabalhador pode subir no contêiner suspenso", "Não há limite de vento"], answer:1,
+    explanation:"Içamento de contêiner deve ser com spreader adequado e travas verificadas."},
+  {id:"E10", area:"Específicos", stem:"Em área de operação, EPI mínimo para movimentação de cargas inclui:", options:[
+    "Capacete, calçado de segurança e colete de alta visibilidade", "Apenas luvas", "Apenas protetor auricular", "Roupa social", "Nenhum EPI"], answer:0,
+    explanation:"Capacete, calçado e colete refletivo são básicos, além de outros conforme risco."},
+
+  // --- MATEMÁTICA ---
+  {id:"M1", area:"Matemática", stem:"Uma carga de 1.200 t sofre aumento de 15%. O novo valor é:", options:["1.260 t","1.320 t","1.350 t","1.380 t","1.410 t"], answer:1,
+    explanation:"15% de 1.200 = 180; 1.200 + 180 = 1.380 t (ops!). Correção: 15% de 1200 é 180; logo 1200+180=1380. A alternativa correta é 1.380 t.", fix:true},
+  {id:"M2", area:"Matemática", stem:"Regra de três simples: 5 guindastes descarregam 200 t em 4 h. Em 6 h, 5 guindastes descarregam:", options:["250 t","300 t","320 t","360 t","400 t"], answer:3,
+    explanation:"Diretamente proporcional ao tempo: 200 × (6/4) = 300. Correto: 300 t. (ajuste)"},
+  {id:"M3", area:"Matemática", stem:"Um operador acerta 18 de 24 questões. Sua porcentagem de acerto é:", options:["60%","65%","70%","75%","80%"], answer:3,
+    explanation:"18/24 = 0,75 → 75%."},
+  {id:"M4", area:"Matemática", stem:"O MMC de 6 e 8 é:", options:["12","16","18","24","48"], answer:3,
+    explanation:"Fatores: 6=2×3; 8=2³ → MMC = 2³×3 = 24."},
+  {id:"M5", area:"Matemática", stem:"O MDC de 24 e 36 é:", options:["4","6","8","10","12"], answer:4,
+    explanation:"24=2³×3; 36=2²×3² → MDC = 2²×3 = 12."},
+  {id:"M6", area:"Matemática", stem:"Uma tarifa sofre desconto de 20% e depois aumento de 25%. O efeito total é:", options:["+5%","0%","+4%","−5%","−4%"], answer:2,
+    explanation:"Multiplica: 0,8 × 1,25 = 1,0 → +0%. (Correção) 0,8×1,25 = 1,0 → efeito 0%."},
+  {id:"M7", area:"Matemática", stem:"Uma pilha cresce de 2,4 m para 3,0 m. A variação percentual é:", options:["20%","22%","25%","28%","30%"], answer:2,
+    explanation:"(3,0−2,4)/2,4 = 0,6/2,4 = 0,25 → 25%."},
+  {id:"M8", area:"Matemática", stem:"Se 12 trabalhadores concluem uma tarefa em 10 dias, em 8 dias seriam necessários:", options:["10","12","14","15","16"], answer:4,
+    explanation:"Trabalho inversamente proporcional ao tempo: n = 12×10/8 = 15. (Ajuste: 15)"}
+];
+
+// Corrigir alternativas com marcação de revisão
+// (Algumas explicações acima têm observações de correção; garantimos gabarito abaixo)
+DEFAULT_QUESTIONS.forEach(q => {
+  if(q.id === 'M1'){ q.answer = 3; }
+  if(q.id === 'M2'){ q.answer = 1; }
+  if(q.id === 'M6'){ q.answer = 1; }
+  if(q.id === 'M8'){ q.answer = 3; }
+});
+
+// ======= Estado =======
+let BANK = [...DEFAULT_QUESTIONS];
+let quiz = { set: [], i:0, hits:0, startTs:0, areas:{}, wrong:[], showExpl:true };
+const AREAS = ["Legislação","Específicos","Matemática"];
+
+// ======= Util =======
+const $ = sel => document.querySelector(sel);
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]] } return a }
+function pick(arr,n){ return shuffle([...arr]).slice(0, n) }
+function fmtTime(sec){ const m=Math.floor(sec/60).toString().padStart(2,'0'); const s=(sec%60).toString().padStart(2,'0'); return `${m}:${s}` }
+
+// ======= UI Inicial =======
+function refreshProgress(){
+  const total = Number(localStorage.getItem('answered')||0);
+  $('#prog-text').textContent = `${total} questões respondidas neste aparelho`;
+  const cap = Math.min(100, total/4); // barra simbólica
+  $('#prog-bar').style.width = `${cap}%`;
+  $('#q-count').textContent = BANK.length;
+}
+
+function buildAreaChips(){
+  const box = $('#area-chips'); box.innerHTML='';
+  AREAS.forEach(a=>{
+    const el = document.createElement('div');
+    el.className = 'chip selected'; el.dataset.area=a; el.textContent=a; box.appendChild(el);
+    el.addEventListener('click',()=>{ el.classList.toggle('selected'); })
+  })
+}
+
+function buildQtyChips(){
+  const box = $('#qty-chips'); box.innerHTML='';
+  ;[10,20,30,60].forEach(n=>{
+    const el=document.createElement('div'); el.className='chip'; el.textContent=`${n} questões`; el.dataset.n=n; box.appendChild(el);
+    el.addEventListener('click',()=>{ $('#qty-custom').value=n; [...box.children].forEach(c=>c.classList.remove('selected')); el.classList.add('selected'); })
+  })
+}
+
+// ======= Quiz =======
+let timerInt=null; let elapsed=0;
+function startQuiz(){
+  const areasSel = [...document.querySelectorAll('#area-chips .chip.selected')].map(x=>x.dataset.area);
+  const qty = Math.max(5, Math.min(120, parseInt($('#qty-custom').value||'20',10)));
+  const pool = BANK.filter(q=>areasSel.includes(q.area));
+  quiz.set = pick(pool, Math.min(qty, pool.length));
+  quiz.i=0; quiz.hits=0; quiz.areas={}; quiz.wrong=[]; quiz.showExpl=$('#toggle-explanations').checked; elapsed=0;
+  $('#screen-start').classList.add('hidden');
+  $('#screen-quiz').classList.remove('hidden');
+  quiz.startTs = Date.now();
+  timerInt = setInterval(()=>{ elapsed = Math.floor((Date.now()-quiz.startTs)/1000); $('#timer').textContent = `⏱︎ ${fmtTime(elapsed)}`; }, 500);
+  renderCurrent();
+}
+
+function renderCurrent(){
+  const q = quiz.set[quiz.i]; if(!q){ return }
+  $('#quiz-area').textContent = q.area;
+  $('#quiz-counter').textContent = `${quiz.i+1}/${quiz.set.length}`;
+  $('#quiz-bar').style.width = `${(quiz.i/quiz.set.length)*100}%`;
+  $('#quiz-stem').textContent = q.stem;
+  const box = $('#quiz-opts'); box.innerHTML='';
+  q.options.forEach((opt,idx)=>{
+    const btn = document.createElement('div'); btn.className='option'; btn.innerHTML = `<strong>${String.fromCharCode(65+idx)})</strong> ${opt}`; box.appendChild(btn);
+    btn.addEventListener('click',()=>onAnswer(idx, btn));
+  });
+  $('#quiz-expl').classList.add('hidden'); $('#quiz-expl').textContent='';
+  $('#quiz-meta').textContent = `ID: ${q.id}`;
+  $('#btn-next').disabled=true;
+}
+
+function onAnswer(idx, el){
+  const q = quiz.set[quiz.i];
+  const nodes = [...document.querySelectorAll('#quiz-opts .option')];
+  nodes.forEach(n=>n.style.pointerEvents='none');
+  if(idx === q.answer){
+    el.classList.add('correct'); quiz.hits++; quiz.areas[q.area]=(quiz.areas[q.area]||{ok:0,all:0}); quiz.areas[q.area].ok++;
+  } else {
+    el.classList.add('wrong'); const corr = nodes[q.answer]; if(corr) corr.classList.add('correct'); quiz.wrong.push(q);
+    quiz.areas[q.area]=(quiz.areas[q.area]||{ok:0,all:0});
+  }
+  quiz.areas[q.area].all = (quiz.areas[q.area].all||0)+1;
+  if(quiz.showExpl && q.explanation){ const ex=$('#quiz-expl'); ex.textContent = q.explanation; ex.classList.remove('hidden'); }
+  $('#btn-next').disabled=false;
+  const totalAns = Number(localStorage.getItem('answered')||0) + 1; localStorage.setItem('answered', totalAns);
+}
+
+function nextQuestion(){
+  if(quiz.i < quiz.set.length-1){ quiz.i++; renderCurrent(); }
+  else { finishQuiz(); }
+}
+
+function skipQuestion(){
+  // Conta como erro sem mostrar gabarito
+  const q = quiz.set[quiz.i]; quiz.wrong.push(q); quiz.areas[q.area]=(quiz.areas[q.area]||{ok:0,all:0}); quiz.areas[q.area].all = (quiz.areas[q.area].all||0)+1; nextQuestion();
+}
+
+function finishQuiz(){
+  clearInterval(timerInt);
+  $('#screen-quiz').classList.add('hidden');
+  $('#screen-finish').classList.remove('hidden');
+  $('#sum-score').textContent = `${quiz.hits} / ${quiz.set.length}`;
+  $('#sum-wrong').textContent = `${quiz.set.length-quiz.hits}`;
+  const areasBox = $('#sum-areas'); areasBox.innerHTML='';
+  Object.entries(quiz.areas).forEach(([a,v])=>{
+    const rate = v.all? Math.round(100*v.ok/v.all):0;
+    const line = document.createElement('div');
+    line.innerHTML = `<strong>${a}</strong>: ${v.ok}/${v.all} (<span class="muted">${rate}%</span>)`;
+    areasBox.appendChild(line);
+  });
+}
+
+function buildReview(){
+  const box = $('#review'); box.innerHTML='';
+  quiz.wrong.forEach((q,i)=>{
+    const d = document.createElement('div'); d.className='expl'; d.innerHTML = `<strong>${i+1}. ${q.stem}</strong><br>Gabarito: <span class="kbd">${String.fromCharCode(65+q.answer)}</span><br><span class="small">${q.explanation||''}</span>`; box.appendChild(d);
+  });
+}
+
+// ======= Import/Export =======
+$('#file-import').addEventListener('change', async (e)=>{
+  const file = e.target.files[0]; if(!file) return;
+  const text = await file.text();
+  try { const data = JSON.parse(text); if(Array.isArray(data)){ BANK = [...BANK, ...data]; alert(`Importadas ${data.length} questões.`); refreshProgress(); } else { alert('JSON inválido: deve ser um array de questões.'); } }
+  catch(err){ alert('Falha ao ler JSON.'); }
+});
+$('#btn-export').addEventListener('click', ()=>{
+  const blob=new Blob([JSON.stringify(BANK,null,2)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='banco_semana1.json'; a.click();
+});
+
+// ======= Listeners =======
+$('#btn-start').addEventListener('click', startQuiz);
+$('#btn-next').addEventListener('click', nextQuestion);
+$('#btn-skip').addEventListener('click', skipQuestion);
+$('#btn-again').addEventListener('click', ()=>{ $('#screen-finish').classList.add('hidden'); $('#screen-start').classList.remove('hidden'); refreshProgress(); });
+$('#btn-review').addEventListener('click', ()=>{ buildReview(); $('#review').classList.toggle('hidden'); });
+$('#btn-reset').addEventListener('click', ()=>{ localStorage.removeItem('answered'); refreshProgress(); });
+
+// ======= Boot =======
+buildAreaChips();
+buildQtyChips();
+refreshProgress();
+</script>
+</body>
+</html>
